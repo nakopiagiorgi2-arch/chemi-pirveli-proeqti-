@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>დაიჭირე ვარსკვლავი</title>
+<style>
+  body{margin:0;font-family:sans-serif;background:#1d1b4b;color:#fff;text-align:center}
+  #area{position:relative;height:60vh;margin:12px;border:3px dashed #8b87d6;border-radius:16px}
+  #star,#bomb{position:absolute;display:none;width:72px;height:72px;font-size:48px;border:0;background:none;padding:0;touch-action:manipulation}
+  #start{font-size:20px;padding:12px 28px;border:0;border-radius:12px;background:#ffd43b;color:#222}
+  #area{overflow:hidden}
+  .boom{position:absolute;font-size:64px;pointer-events:none;animation:boom .9s ease-out forwards}
+  .bit{position:absolute;width:12px;height:12px;border-radius:50%;pointer-events:none;animation:fly .9s ease-out forwards}
+  @keyframes boom{0%{transform:scale(.3)}60%{transform:scale(3);opacity:1}100%{transform:scale(4);opacity:0}}
+  @keyframes fly{100%{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
+  .shake{animation:shake .5s}
+  @keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+</style>
+</head>
+<body>
+<h1>⭐ დაიჭირე ვარსკვლავი</h1>
+<p>ქულა: <b id="score">0</b> | დრო: <b id="time">20</b> | დონე: <b id="level">1</b> | რეკორდი: <b id="best">0</b></p>
+<p>💣 არ შეეხო: წააგებ!</p>
+<button id="start">დაწყება</button>
+<p id="msg" aria-live="polite"></p>
+<div id="area"><button id="star" aria-label="ვარსკვლავი">⭐</button><button id="bomb" aria-label="ბომბი">💣</button></div>
+<script>
+const $ = id => document.getElementById(id);
+let score = 0, time = 0, timer, mover, best = 0;
+try { best = +localStorage.getItem('best') || 0; } catch (e) {}
+$('best').textContent = best;
+const level = () => Math.floor(score / 5) + 1;
+function place(el){
+  const a = $('area');
+  el.style.left = Math.random() * (a.clientWidth - 72) + 'px';
+  el.style.top = Math.random() * (a.clientHeight - 72) + 'px';
+}
+function move(){
+  place($('star'));
+  const s = $('star'), b = $('bomb');
+  // ბომბი ვარსკვლავს არ უნდა ფარავდეს
+  for (let i = 0; i < 20; i++) {
+    place(b);
+    if (Math.abs(b.offsetLeft - s.offsetLeft) > 80 || Math.abs(b.offsetTop - s.offsetTop) > 80) break;
+  }
+  clearInterval(mover);
+  mover = setInterval(move, Math.max(500, 1600 - level() * 200));
+}
+function update(){
+  $('score').textContent = score;
+  $('level').textContent = level();
+  $('star').style.fontSize = Math.max(24, 52 - level() * 4) + 'px';
+}
+function end(){
+  clearInterval(timer); clearInterval(mover);
+  $('star').style.display = $('bomb').style.display = 'none';
+  if (score > best) {
+    best = score; $('best').textContent = best;
+    try { localStorage.setItem('best', best); } catch (e) {}
+  }
+  $('start').textContent = 'თავიდან';
+  $('start').style.visibility = 'visible';
+}
+$('start').onclick = () => {
+  score = 0; time = 20; update(); $('msg').textContent = '';
+  $('time').textContent = time;
+  $('start').style.visibility = 'hidden';
+  $('star').style.display = $('bomb').style.display = 'block';
+  move();
+  clearInterval(timer);
+  timer = setInterval(() => {
+    $('time').textContent = --time;
+    if (time <= 0) end();
+  }, 1000);
+};
+$('star').onclick = () => { score++; update(); move(); };
+function fx(cls, x, y){
+  const e = document.createElement('div');
+  e.className = cls; e.style.left = x + 'px'; e.style.top = y + 'px';
+  $('area').appendChild(e);
+  setTimeout(() => e.remove(), 900);
+  return e;
+}
+$('bomb').onclick = () => {
+  const b = $('bomb'), x = b.offsetLeft, y = b.offsetTop;
+  end();
+  $('msg').textContent = '💥 აფეთქდა! წააგე. ქულა: ' + score;
+  fx('boom', x, y).textContent = '💥';
+  for (let i = 0; i < 24; i++) {
+    const d = fx('bit', x + 30, y + 30), a = i / 24 * 2 * Math.PI, far = 60 + Math.random() * 120;
+    d.style.background = ['#ffd43b', '#ff6b35', '#ff2d55'][i % 3];
+    d.style.setProperty('--x', Math.cos(a) * far + 'px');
+    d.style.setProperty('--y', Math.sin(a) * far + 'px');
+  }
+  $('area').classList.add('shake');
+  // ანიმაციის დასრულებამდე თავიდან დაწყება დამალულია
+  $('start').style.visibility = 'hidden';
+  setTimeout(() => {
+    $('area').classList.remove('shake');
+    $('start').style.visibility = 'visible';
+  }, 900);
+};
+</script>
+</body>
+</html>
